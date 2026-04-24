@@ -8,8 +8,8 @@ namespace EncurtadorDeURL.Models
         [Key]
         [DatabaseGenerated(DatabaseGeneratedOption.Identity)]
         public int Id { get; set; }
-        public string RedirectId { get; set; }
-        public string UrlEncurtada { get; set; }
-        public string UrlOriginal { get; set; }
+        public required string RedirectId { get; set; }
+        public required string UrlEncurtada { get; set; }
+        public required string UrlOriginal { get; set; }
     }
 }

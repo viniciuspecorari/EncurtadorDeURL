@@ -4,7 +4,7 @@ namespace EncurtadorDeURL.Interfaces
 {
     public interface IEncurtadorRepository
     {
-        public void CriarUrlEncurtada(string url);
+        public EncurtadorModel CriarUrlEncurtada(string url, string baseUrl);
         public string? GetEncurtadorById(string id);
         public List<EncurtadorModel> GetEncurtadores();
     }

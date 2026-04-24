@@ -1,0 +1,27 @@
+@inherits LayoutComponentBase
+
+<div class="app-shell">
+    <div class="app-shell__glow app-shell__glow--left"></div>
+    <div class="app-shell__glow app-shell__glow--right"></div>
+
+    <div class="app-shell__frame">
+        <header class="app-bar">
+            <a class="app-bar__brand" href="/">
+                <span class="app-bar__mark">/6</span>
+                <span>
+                    <strong>EncurtadorDeURL</strong>
+                    <small>Blazor + ASP.NET Core</small>
+                </span>
+            </a>
+
+            <nav class="app-bar__nav" aria-label="Navegação principal">
+                <a href="/">Painel</a>
+                <a href="/swagger" target="_blank" rel="noreferrer">Swagger</a>
+            </nav>
+        </header>
+
+        <main class="app-shell__content">
+            @Body
+        </main>
+    </div>
+</div>

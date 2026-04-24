@@ -1,8 +1,6 @@
-﻿using EncurtadorDeURL.Context;
+using EncurtadorDeURL.Context;
 using EncurtadorDeURL.Interfaces;
 using EncurtadorDeURL.Models;
-using Microsoft.EntityFrameworkCore;
-using System.Runtime.CompilerServices;
 
 namespace EncurtadorDeURL.Repositories
 {
@@ -17,29 +15,44 @@ namespace EncurtadorDeURL.Repositories
             _context = context;
         }
 
-        public void CriarUrlEncurtada(string url)
+        public EncurtadorModel CriarUrlEncurtada(string url, string baseUrl)
         {
-            var redirectId = Guid.NewGuid().ToString().Substring(0, 6);
+            string redirectId;
+
+            do
+            {
+                redirectId = Guid.NewGuid().ToString("N")[..6];
+            }
+            while (_context.Encurtadores.Any(e => e.RedirectId == redirectId));
 
             var encurtar = new EncurtadorModel
             {
                 RedirectId = redirectId,
                 UrlOriginal = url,
-                UrlEncurtada = $"http://localhost:5091/{redirectId}"
+                UrlEncurtada = $"{baseUrl}/{redirectId}"
             };
 
-            _context.Encurtadores.AddAsync(encurtar);
-            _context.SaveChangesAsync();
+            _context.Encurtadores.Add(encurtar);
+            _context.SaveChanges();
+
+            _logger.LogInformation("URL encurtada criada para {UrlOriginal} com o código {RedirectId}.", url, redirectId);
+
+            return encurtar;
         }
 
         public string? GetEncurtadorById(string id)
         {
-            return _context.Encurtadores.Where(e => e.RedirectId == id).Select(e => e.UrlOriginal).FirstOrDefault();
+            return _context.Encurtadores
+                .Where(e => e.RedirectId == id)
+                .Select(e => e.UrlOriginal)
+                .FirstOrDefault();
         }
 
         public List<EncurtadorModel> GetEncurtadores()
         {
-            return _context.Encurtadores.ToList();
+            return _context.Encurtadores
+                .OrderByDescending(item => item.Id)
+                .ToList();
         }
     }
 }

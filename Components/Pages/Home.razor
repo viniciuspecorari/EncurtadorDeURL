@@ -1,0 +1,225 @@
+@page "/"
+@inject IEncurtadorRepository Repository
+@inject NavigationManager NavigationManager
+@inject IJSRuntime JS
+
+<PageTitle>Painel do Encurtador</PageTitle>
+
+<div class="home">
+    <section class="hero">
+        <div class="hero__copy">
+            <p class="hero__eyebrow">Blazor Server, API REST e SQLite trabalhando juntos</p>
+            <h1>Encurte links com uma interface rápida, local e pronta para compartilhar.</h1>
+            <p class="hero__lead">
+                Use a interface para criar novos links em segundos, acompanhe o histórico salvo no banco local
+                e mantenha as rotas da API disponíveis para integrações.
+            </p>
+        </div>
+
+        <div class="hero__stats">
+            <article class="stat-card">
+                <span>Total salvo</span>
+                <strong>@_encurtadores.Count</strong>
+                <small>links persistidos em <code>app.db</code></small>
+            </article>
+
+            <article class="stat-card">
+                <span>Base atual</span>
+                <strong>@BaseUrl</strong>
+                <small>cada URL curta nasce a partir deste host</small>
+            </article>
+        </div>
+    </section>
+
+    <section class="workspace">
+        <section class="panel panel--form">
+            <header class="panel__header">
+                <div>
+                    <p class="panel__label">Novo link</p>
+                    <h2>Criar URL encurtada</h2>
+                </div>
+                <span class="panel__badge">POST /encurtadores</span>
+            </header>
+
+            <EditForm EditContext="_editContext" OnValidSubmit="CriarUrlAsync" FormName="criar-url-encurtada">
+                <DataAnnotationsValidator />
+
+                <div class="field">
+                    <label for="url-original">URL original</label>
+                    <InputText id="url-original"
+                               class="text-field"
+                               @bind-Value="_request.Url"
+                               placeholder="https://exemplo.com/artigo/importante" />
+                    <ValidationMessage For="() => _request.Url" />
+                </div>
+
+                <div class="form-footer">
+                    <button class="button button--primary" type="submit" disabled="@_isSubmitting">
+                        @(_isSubmitting ? "Criando..." : "Gerar link curto")
+                    </button>
+                    <p>A rota curta sempre usa um identificador fixo de 6 caracteres.</p>
+                </div>
+            </EditForm>
+
+            @if (!string.IsNullOrWhiteSpace(_feedback))
+            {
+                <div class="message @(_feedbackIsError ? "message--error" : "message--success")">
+                    @_feedback
+                </div>
+            }
+
+            @if (_ultimoCriado is not null)
+            {
+                <article class="result-card">
+                    <div>
+                        <p class="panel__label">Último encurtamento</p>
+                        <a href="@_ultimoCriado.UrlEncurtada" target="_blank" rel="noreferrer">@_ultimoCriado.UrlEncurtada</a>
+                        <small>@_ultimoCriado.UrlOriginal</small>
+                    </div>
+
+                    <div class="inline-actions">
+                        <button class="button button--ghost" @onclick="() => CopiarLinkAsync(_ultimoCriado.UrlEncurtada)">Copiar</button>
+                        <a class="button button--ghost" href="@_ultimoCriado.UrlEncurtada" target="_blank" rel="noreferrer">Abrir</a>
+                    </div>
+                </article>
+            }
+        </section>
+
+        <aside class="panel panel--api">
+            <header class="panel__header">
+                <div>
+                    <p class="panel__label">Rotas úteis</p>
+                    <h2>API e navegação</h2>
+                </div>
+                <span class="panel__badge">GET e POST</span>
+            </header>
+
+            <div class="api-list">
+                <article>
+                    <strong>POST /encurtadores</strong>
+                    <p>Cria um novo link a partir de um JSON com a propriedade <code>url</code>.</p>
+                </article>
+
+                <article>
+                    <strong>GET /encurtadores</strong>
+                    <p>Lista todos os encurtamentos já salvos no banco local.</p>
+                </article>
+
+                <article>
+                    <strong>GET /{"{id}"}</strong>
+                    <p>Redireciona para a URL original quando o código curto é encontrado.</p>
+                </article>
+            </div>
+
+            <pre class="api-snippet">{
+  "url": "https://www.microsoft.com"
+}</pre>
+        </aside>
+    </section>
+
+    <section class="panel panel--history">
+        <header class="panel__header">
+            <div>
+                <p class="panel__label">Histórico</p>
+                <h2>Links já encurtados</h2>
+            </div>
+            <span class="panel__badge">@_encurtadores.Count registro(s)</span>
+        </header>
+
+        @if (_encurtadores.Count == 0)
+        {
+            <div class="empty-state">
+                <strong>Nenhum link salvo ainda.</strong>
+                <p>Crie o primeiro encurtamento no formulário acima para popular o painel.</p>
+            </div>
+        }
+        else
+        {
+            <div class="history-grid">
+                @foreach (var encurtador in _encurtadores)
+                {
+                    <article class="link-card">
+                        <span class="link-card__meta">#{encurtador.Id} • código /@encurtador.RedirectId</span>
+                        <a href="@encurtador.UrlEncurtada" target="_blank" rel="noreferrer">@encurtador.UrlEncurtada</a>
+                        <p title="@encurtador.UrlOriginal">@encurtador.UrlOriginal</p>
+
+                        <div class="inline-actions">
+                            <button class="button button--ghost" @onclick="() => CopiarLinkAsync(encurtador.UrlEncurtada)">Copiar</button>
+                            <a class="button button--ghost" href="@encurtador.UrlEncurtada" target="_blank" rel="noreferrer">Visitar</a>
+                        </div>
+                    </article>
+                }
+            </div>
+        }
+    </section>
+</div>
+
+@code {
+    private List<EncurtadorModel> _encurtadores = [];
+    private CriarUrlRequest _request = new() { Url = string.Empty };
+    private EditContext _editContext = default!;
+    private EncurtadorModel? _ultimoCriado;
+    private string? _feedback;
+    private bool _feedbackIsError;
+    private bool _isSubmitting;
+
+    private string BaseUrl => NavigationManager.BaseUri.TrimEnd('/');
+
+    protected override void OnInitialized()
+    {
+        ReiniciarFormulario();
+        CarregarEncurtadores();
+    }
+
+    private Task CriarUrlAsync()
+    {
+        _isSubmitting = true;
+        _feedback = null;
+        _feedbackIsError = false;
+
+        try
+        {
+            _ultimoCriado = Repository.CriarUrlEncurtada(_request.Url, BaseUrl);
+            CarregarEncurtadores();
+            ReiniciarFormulario();
+            _feedback = "URL encurtada criada com sucesso e adicionada ao histórico.";
+        }
+        catch
+        {
+            _feedback = "Não foi possível criar a URL encurtada agora.";
+            _feedbackIsError = true;
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private void CarregarEncurtadores()
+    {
+        _encurtadores = Repository.GetEncurtadores();
+    }
+
+    private void ReiniciarFormulario()
+    {
+        _request = new CriarUrlRequest { Url = string.Empty };
+        _editContext = new EditContext(_request);
+    }
+
+    private async Task CopiarLinkAsync(string url)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("encurtadorApp.copyText", url);
+            _feedback = "Link copiado para a área de transferência.";
+            _feedbackIsError = false;
+        }
+        catch
+        {
+            _feedback = $"Copie manualmente: {url}";
+            _feedbackIsError = true;
+        }
+    }
+}

@@ -1,6 +1,15 @@
 @EncurtadorDeURL_HostAddress = http://localhost:5091
 
-GET {{EncurtadorDeURL_HostAddress}}/weatherforecast/
+POST {{EncurtadorDeURL_HostAddress}}/encurtadores
+Content-Type: application/json
+
+{
+  "url": "https://www.microsoft.com"
+}
+
+###
+
+GET {{EncurtadorDeURL_HostAddress}}/encurtadores
 Accept: application/json
 
 ###
